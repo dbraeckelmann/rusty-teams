@@ -21,7 +21,7 @@ use super::incoming::IncomingTracker;
 use super::layout::{self, MEETING_HEIGHT, Slot, ring_height};
 use super::meeting_view::MeetingToastView;
 use super::platform::{
-    self, NativeHandle, Tray, TrayCommand, TrayPresence, TrayPresenceKind, WorkArea,
+    self, NativeHandle, Tray, TrayCommand, TrayDot, TrayPresence, TrayPresenceKind, WorkArea,
 };
 #[cfg(target_os = "linux")]
 use super::platform::{
@@ -160,6 +160,7 @@ pub struct NotificationCenter {
     pill: Option<OpenWindow>,
     pill_opening: bool,
     hover_hold: bool,
+    /// Chats with an unread mention or urgent message that came in while not in view: the red tray dot.
     unread_mentions: HashSet<String>,
     tray: Option<Tray>,
     #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -207,7 +208,7 @@ impl NotificationCenter {
         let mut settings = settings::load(&app.read(cx).store);
         settings.account = app.read(cx).account_chat_settings().notifications;
         let app_icon = active_appearance::current(cx).app_icon;
-        let initial_presence = tray_presence_from(&app.read(cx), false);
+        let initial_presence = tray_presence_from(&app.read(cx), TrayDot::None);
         let (waker, mut wakes) = wake::channel();
         single_instance::wake_on_command(waker.clone());
         let tray = if app.read(cx).mode.demo || !settings.show_in_tray {
@@ -726,7 +727,7 @@ impl NotificationCenter {
             )
         });
         let environment = self.environment(&incoming.conversation_id, cx);
-        if !environment.chat_in_foreground && incoming.mentions_me {
+        if turns_tray_dot_red(&incoming, environment.chat_in_foreground) {
             self.unread_mentions
                 .insert(incoming.conversation_id.clone());
         }
@@ -2148,9 +2149,9 @@ impl NotificationCenter {
             return;
         }
         self.app_icon = icon;
-        let mention = !self.unread_mentions.is_empty();
+        let dot = self.tray_dot();
         if let Some(tray) = &mut self.tray {
-            tray.set_app_icon(icon.png(), mention);
+            tray.set_app_icon(icon.png(), dot);
         }
         let _ = self.main_window.update(cx, |_, window, _| {
             platform::set_window_icon(window, icon.png())
@@ -2162,7 +2163,7 @@ impl NotificationCenter {
             self.tray = None;
             self.last_tray_presence = None;
         } else if self.tray.is_none() && !self.demo_mode {
-            let presence = tray_presence_from(self.app.read(cx), !self.unread_mentions.is_empty());
+            let presence = tray_presence_from(self.app.read(cx), self.tray_dot());
             self.tray = Tray::new(presence, self.app_icon.png(), self.waker.clone());
             self.last_tray_presence = None;
         }
@@ -2178,12 +2179,24 @@ impl NotificationCenter {
         let Some(tray) = &self.tray else {
             return;
         };
-        let presence = tray_presence_from(self.app.read(cx), !self.unread_mentions.is_empty());
+        let presence = tray_presence_from(self.app.read(cx), self.tray_dot());
         if self.last_tray_presence.as_ref() == Some(&presence) {
             return;
         }
         tray.sync(presence.clone());
         self.last_tray_presence = Some(presence);
+    }
+
+    /// Red for an unread mention or urgent message, amber while the taskbar badge counts anything.
+    /// The badge counts the shown org only; mentions and urgent messages come from every org.
+    fn tray_dot(&self) -> TrayDot {
+        if !self.unread_mentions.is_empty() {
+            TrayDot::Alert
+        } else if self.shown_badge.is_some() {
+            TrayDot::Activity
+        } else {
+            TrayDot::None
+        }
     }
 
     fn badge_count(state: &AppState, activity: &ActivityCenter, cx: &App) -> usize {
@@ -2672,9 +2685,13 @@ fn tray_presence_kind(kind: PresenceKind) -> TrayPresenceKind {
     }
 }
 
-fn tray_presence_from(state: &AppState, mention: bool) -> TrayPresence {
-    let live = own_presence(state);
-    let summary = own_status::state_summary(&state.own_status, live, &Local::now());
+/// A mention or urgent message in a chat that is not in view.
+fn turns_tray_dot_red(incoming: &Incoming, chat_in_foreground: bool) -> bool {
+    !chat_in_foreground && (incoming.mentions_me || incoming.is_urgent())
+}
+
+fn tray_presence_from(state: &AppState, dot: TrayDot) -> TrayPresence {
+    let summary = own_status::state_summary(&state.own_status, own_presence(state), &Local::now());
     let title = match &summary.until {
         Some(until) => format!("{} {until}", summary.label),
         None => summary.label.to_owned(),
@@ -2685,7 +2702,7 @@ fn tray_presence_from(state: &AppState, mention: bool) -> TrayPresence {
         title,
         kind,
         state.own_status.forced.map(|forced| forced.kind),
-        mention,
+        dot,
     )
 }
 
@@ -2928,8 +2945,29 @@ mod tests {
 
     use gpui_kit::{WindowBackgroundAppearance, WindowKind};
 
-    use super::{Slot, WorkArea, popup_options, preview_lines, unread_conversation_ids};
-    use store::Sidebar;
+    use super::{
+        Slot, WorkArea, demo_incoming, popup_options, preview_lines, turns_tray_dot_red,
+        unread_conversation_ids,
+    };
+    use store::{MessageImportance, Sidebar};
+
+    #[test]
+    fn a_mention_or_urgent_message_out_of_view_turns_the_tray_dot_red() {
+        let normal = demo_incoming().remove(0);
+        assert!(!normal.mentions_me && !normal.is_urgent());
+        assert!(!turns_tray_dot_red(&normal, false));
+        let urgent = super::Incoming {
+            importance: MessageImportance::Urgent,
+            ..normal.clone()
+        };
+        assert!(turns_tray_dot_red(&urgent, false));
+        assert!(!turns_tray_dot_red(&urgent, true));
+        let mention = super::Incoming {
+            mentions_me: true,
+            ..normal
+        };
+        assert!(turns_tray_dot_red(&mention, false));
+    }
 
     #[test]
     fn toast_windows_ask_for_a_transparent_background() {

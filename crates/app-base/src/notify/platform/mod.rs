@@ -100,14 +100,51 @@ pub enum TrayPresenceKind {
     Unknown,
 }
 
+/// The dot on the tray icon. The order is the index into the icon sets and `TRAY_GLYPH_NAMES`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrayDot {
+    None,
+    /// Amber: the taskbar badge counts something (unread chats and activity of the shown org).
+    Activity,
+    /// Red: an unread mention or urgent message.
+    Alert,
+}
+
+impl TrayDot {
+    pub const ALL: [TrayDot; 3] = [TrayDot::None, TrayDot::Activity, TrayDot::Alert];
+
+    pub fn color(self) -> Option<[u8; 4]> {
+        match self {
+            TrayDot::None => None,
+            TrayDot::Activity => Some([0xf5, 0x9e, 0x0b, 0xff]),
+            TrayDot::Alert => Some([0xef, 0x44, 0x44, 0xff]),
+        }
+    }
+
+    /// Paints the dot in the bottom right corner, a third of the icon wide.
+    pub fn paint(self, image: &mut image::RgbaImage) {
+        let Some(color) = self.color() else {
+            return;
+        };
+        let radius = image.width() as f32 * 0.32;
+        let center = image.width() as f32 - radius - 0.5;
+        for (column, row, pixel) in image.enumerate_pixels_mut() {
+            let distance = ((column as f32 + 0.5 - center).powi(2)
+                + (row as f32 + 0.5 - center).powi(2))
+            .sqrt();
+            if distance <= radius {
+                *pixel = image::Rgba(color);
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TrayPresence {
     pub title: String,
     pub kind: TrayPresenceKind,
     pub forced: Option<chatsvc::ForcedKind>,
-    /// Unread mentions, which only the Windows and macOS tray icons still carry. The Linux
-    /// icon shows the presence instead, as Teams does, and the count stays on the badge.
-    pub mention: bool,
+    pub dot: TrayDot,
 }
 
 impl TrayPresence {
@@ -115,13 +152,30 @@ impl TrayPresence {
         title: impl Into<String>,
         kind: TrayPresenceKind,
         forced: Option<chatsvc::ForcedKind>,
-        mention: bool,
+        dot: TrayDot,
     ) -> Self {
         Self {
             title: title.into(),
             kind,
             forced,
-            mention,
+            dot,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::TrayDot;
+
+    #[test]
+    fn the_dot_is_painted_in_its_colour_and_none_leaves_the_icon() {
+        let base = image::RgbaImage::from_pixel(64, 64, image::Rgba([1, 2, 3, 255]));
+        for dot in TrayDot::ALL {
+            let mut painted = base.clone();
+            dot.paint(&mut painted);
+            let expected = dot.color().map_or(image::Rgba([1, 2, 3, 255]), image::Rgba);
+            assert_eq!(*painted.get_pixel(52, 52), expected, "{dot:?}");
+            assert_eq!(*painted.get_pixel(0, 0), image::Rgba([1, 2, 3, 255]));
         }
     }
 }
