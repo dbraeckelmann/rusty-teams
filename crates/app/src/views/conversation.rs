@@ -35,7 +35,6 @@ mod forward_select;
 pub use forward_select::{
     FORWARD_FOOTER_BAR_TAG, FORWARD_FOOTER_COUNT_TAG, FORWARD_FOOTER_NEXT_TAG, FORWARD_FOOTER_TAG,
 };
-mod absence;
 mod appear_tracker;
 mod header;
 mod header_fit;
@@ -2240,7 +2239,6 @@ impl Render for ConversationView {
                     None => column.child(runway(
                         v_flex()
                             .w_full()
-                            .children(self.render_absence_notice(cx))
                             .children(self.render_proposal_card(free_writing_floats, window, cx))
                             .child(self.composer.clone()),
                         comfy,

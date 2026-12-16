@@ -585,7 +585,6 @@ impl ConversationView {
         let conversation_id = selection.conversation_id().to_owned();
         self.app.update(cx, |state, cx| {
             state.refresh_pins(&conversation_id, cx);
-            state.refresh_partner_absence(&conversation_id, cx);
             state.refresh_language_stamps(&conversation_id, cx);
         });
         if let Some(root_id) = self.open_thread_root() {
