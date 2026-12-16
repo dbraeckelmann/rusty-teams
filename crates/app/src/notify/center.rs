@@ -184,6 +184,8 @@ pub struct NotificationCenter {
     last_tray_presence: Option<TrayPresence>,
     app_icon: AppIcon,
     shown_badge: Option<Badge>,
+    /// The count in the main window title, which every taskbar shows.
+    shown_title_count: usize,
     shown_mention_dot: bool,
     animations: bool,
     _activity_observation: Subscription,
@@ -305,6 +307,7 @@ impl NotificationCenter {
             last_tray_presence,
             app_icon,
             shown_badge: None,
+            shown_title_count: 0,
             shown_mention_dot: false,
             animations: platform::animations_enabled(),
             calls: home.clone(),
@@ -446,6 +449,7 @@ impl NotificationCenter {
         self.main_window = window.window_handle();
         self.main_native = platform::native_handle(window);
         platform::set_window_icon(window, self.app_icon.png());
+        window.set_window_title(&main_window_title(self.shown_title_count));
     }
 
     pub fn start_in_background(&self, window: &mut Window, cx: &mut App) {
@@ -2215,6 +2219,13 @@ impl NotificationCenter {
         if let Some(launcher) = &self.launcher_badge {
             launcher.set_count(count);
         }
+        if count != self.shown_title_count {
+            self.shown_title_count = count;
+            let title = main_window_title(count);
+            let _ = cx.update_window(self.main_window, |_, window, _| {
+                window.set_window_title(&title)
+            });
+        }
         let still_unread: HashSet<&str> = self
             .sources
             .iter()
@@ -2690,6 +2701,14 @@ fn turns_tray_dot_red(incoming: &Incoming, chat_in_foreground: bool) -> bool {
     !chat_in_foreground && (incoming.mentions_me || incoming.is_urgent())
 }
 
+/// "(3) Rusty Teams", as the Teams web client puts the count in its page title.
+fn main_window_title(count: usize) -> String {
+    match count {
+        0 => app_base::app_name().into_owned(),
+        count => format!("({count}) {}", app_base::app_name()),
+    }
+}
+
 fn tray_presence_from(state: &AppState, dot: TrayDot) -> TrayPresence {
     let summary = own_status::state_summary(&state.own_status, own_presence(state), &Local::now());
     let title = match &summary.until {
@@ -2946,10 +2965,10 @@ mod tests {
     use gpui_kit::{WindowBackgroundAppearance, WindowKind};
 
     use super::{
-        Slot, WorkArea, demo_incoming, popup_options, preview_lines, turns_tray_dot_red,
-        unread_conversation_ids,
+        Slot, WorkArea, demo_incoming, main_window_title, popup_options, preview_lines,
+        turns_tray_dot_red, unread_conversation_ids,
     };
-    use store::{MessageImportance, Sidebar};
+    use store::MessageImportance;
 
     #[test]
     fn a_mention_or_urgent_message_out_of_view_turns_the_tray_dot_red() {
@@ -2968,6 +2987,14 @@ mod tests {
         };
         assert!(turns_tray_dot_red(&mention, false));
     }
+
+    #[test]
+    fn the_main_window_title_carries_the_unread_count() {
+        let name = app_base::app_name();
+        assert_eq!(main_window_title(0), name);
+        assert_eq!(main_window_title(12), format!("(12) {name}"));
+    }
+    use store::Sidebar;
 
     #[test]
     fn toast_windows_ask_for_a_transparent_background() {
