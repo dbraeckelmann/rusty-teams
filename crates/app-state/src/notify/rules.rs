@@ -78,6 +78,8 @@ pub struct Settings {
     pub flash: bool,
     pub show_in_tray: bool,
     pub close_to_tray: bool,
+    /// The title bar X minimizes the window instead of closing or hiding it.
+    pub close_minimizes: bool,
     pub mute_in_calls: bool,
     pub sounds: SoundSettings,
 }
@@ -90,6 +92,7 @@ impl Default for Settings {
             flash: true,
             show_in_tray: true,
             close_to_tray: true,
+            close_minimizes: false,
             mute_in_calls: false,
             sounds: SoundSettings::default(),
         }

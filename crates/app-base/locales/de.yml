@@ -233,6 +233,8 @@ settings:
     show_in_tray_detail: In der macOS-Menüleiste oder im Infobereich der Taskleiste. Ohne Symbol beendet das Schliessen des Fensters die App
     close_to_tray: Beim Schliessen Anwendung weiterlaufen lassen
     close_to_tray_detail: Das X in der Titelleiste blendet das Fenster ins Infobereich-Symbol aus
+    close_minimizes: Schliessen-Knopf minimiert
+    close_minimizes_detail: Das X in der Titelleiste minimiert das Fenster, statt es zu schliessen
     confirm_quit_in_call: Vor dem Beenden im Anruf fragen
     confirm_quit_in_call_detail: "Fragt nach, bevor «Beenden» oder das Schliessen des Fensters einen laufenden Anruf beendet"
     confirm_quit_in_call_detail_macos: "Fragt nach, bevor ⌘Q, «Beenden» in der Menüleiste oder das Schliessen des Fensters einen laufenden Anruf beendet"

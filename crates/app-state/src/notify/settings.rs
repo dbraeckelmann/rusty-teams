@@ -54,6 +54,10 @@ fn serialize(settings: &Settings) -> String {
             settings.close_to_tray.to_string(),
         ),
         (
+            "close_minimizes".to_owned(),
+            settings.close_minimizes.to_string(),
+        ),
+        (
             "mute_in_calls".to_owned(),
             settings.mute_in_calls.to_string(),
         ),
@@ -84,6 +88,7 @@ fn parse(text: &str) -> Settings {
             "taskbar_flash" => settings.flash = flag,
             "show_in_tray" => settings.show_in_tray = flag,
             "close_to_tray" => settings.close_to_tray = flag,
+            "close_minimizes" => settings.close_minimizes = flag,
             "mute_in_calls" => settings.mute_in_calls = flag,
             _ => set_ringtone(&mut sounds.ringtones, key, value),
         }
@@ -119,6 +124,7 @@ mod tests {
             flash: false,
             show_in_tray: false,
             close_to_tray: false,
+            close_minimizes: true,
             mute_in_calls: true,
             sounds: SoundSettings {
                 notification_sound: false,

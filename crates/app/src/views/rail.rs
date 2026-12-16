@@ -270,7 +270,8 @@ impl Render for RailView {
                 unread_chat_count(&state.sidebar.chats),
                 any_unread_channel(&state.sidebar),
                 state.calendar_available(),
-                caps.teams_and_channels,
+                // Local preference: no Teams button in the rail.
+                false,
                 caps.calls(),
                 caps.mcp_agents,
             )

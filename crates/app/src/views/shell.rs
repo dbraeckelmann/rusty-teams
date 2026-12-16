@@ -1335,6 +1335,10 @@ impl AppShell {
     }
 
     pub(crate) fn may_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.notifications.read(cx).close_minimizes() {
+            window.minimize_window();
+            return false;
+        }
         let hidden = self
             .notifications
             .update(cx, |notifications, cx| notifications.intercept_close(cx));

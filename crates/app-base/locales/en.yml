@@ -233,6 +233,8 @@ settings:
     show_in_tray_detail: "In the macOS menu bar or the system tray. Without it, closing the window quits the app"
     close_to_tray: "On close, keep the application running"
     close_to_tray_detail: The title bar X hides the window to the tray
+    close_minimizes: Close button minimizes
+    close_minimizes_detail: The title bar X minimizes the window instead of closing it
     confirm_quit_in_call: Ask before quitting during a call
     confirm_quit_in_call_detail: Asks before Quit or closing the window ends a running call
     confirm_quit_in_call_detail_macos: "Asks before ⌘Q, Quit in the menu bar or closing the window ends a running call"

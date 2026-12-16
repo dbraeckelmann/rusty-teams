@@ -798,10 +798,7 @@ fn section(
 ) -> Section {
     let collapsed = input.collapsed.contains(&id);
     let count = items.len();
-    let unread_chats = items
-        .iter()
-        .filter(|item| item.unread.is_unread())
-        .count() as u32;
+    let unread_chats = items.iter().filter(|item| item.unread.is_unread()).count() as u32;
     let paged = kind == SectionKind::Muted;
     let list_expanded = paged && count > SECTION_PAGE_SIZE && input.expanded_lists.contains(&id);
     let hidden_count = if paged && !list_expanded {

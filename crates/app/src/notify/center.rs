@@ -462,6 +462,10 @@ impl NotificationCenter {
         let _ = cx;
     }
 
+    pub fn close_minimizes(&self) -> bool {
+        self.settings.close_minimizes
+    }
+
     /// True when the close is handled here (window hidden natively). On Linux the
     /// window closes for real and the app stays in the tray.
     pub fn intercept_close(&self, cx: &mut App) -> bool {

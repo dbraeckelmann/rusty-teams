@@ -86,6 +86,16 @@ pub fn render(center: &Entity<NotificationCenter>, app: &Entity<AppState>, cx: &
                 |settings| settings.close_to_tray = !settings.close_to_tray,
             ))
         })
+        .child(settings_toggle(
+            center,
+            (
+                "settings-close-minimizes",
+                tr("settings.general.close_minimizes"),
+                tr("settings.general.close_minimizes_detail"),
+            ),
+            settings.close_minimizes,
+            |settings| settings.close_minimizes = !settings.close_minimizes,
+        ))
         .child(confirm_quit_row(app, cx))
         .child(ask_where_row(app, cx))
         .children(external_browser_rows(app, cx))
