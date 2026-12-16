@@ -800,7 +800,7 @@ fn section(
     let count = items.len();
     let unread_chats = items
         .iter()
-        .filter(|item| item.unread.is_unread() && !item.muted)
+        .filter(|item| item.unread.is_unread())
         .count() as u32;
     let paged = kind == SectionKind::Muted;
     let list_expanded = paged && count > SECTION_PAGE_SIZE && input.expanded_lists.contains(&id);
@@ -1834,7 +1834,7 @@ mod tests {
         let sections = build_sections(&input(&chats, &directory, &HashSet::new()));
         assert_eq!(sections[0].kind, SectionKind::Others);
         assert_eq!(sections[0].items[0].unread, Unread::Silent);
-        assert_eq!(sections[0].unread_chats, 0);
+        assert_eq!(sections[0].unread_chats, 1);
     }
 
     #[test]
@@ -1949,7 +1949,8 @@ mod tests {
         let muted = &sections[1];
         assert_eq!(muted.items[0].unread, Unread::Silent);
         assert!(muted.items[0].unread.is_unread());
-        assert_eq!(muted.unread_chats, 0);
+        // The collapsed header still counts a muted unread chat; the taskbar badge does not.
+        assert_eq!(muted.unread_chats, 1);
         assert_eq!(unread_chat_count(&chats), 0);
     }
 

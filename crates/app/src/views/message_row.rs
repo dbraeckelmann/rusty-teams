@@ -1063,7 +1063,8 @@ pub fn render_message_row(
     } else {
         others_row(row, index, directory, bot.as_ref(), delivery, extras, cx)
     };
-    let body = match appear_kind.filter(|_| !cx.reduce_motion()) {
+    // Local preference: new messages appear at once, without the slide or fade.
+    let body = match appear_kind.filter(|_| false) {
         Some(kind) => appear(body, &row.key, kind).into_any_element(),
         None => body.into_any_element(),
     };
