@@ -1048,9 +1048,8 @@ async fn realtime_loop(
                                 message,
                             ));
                         }
-                        RealtimeEvent::Typing(typing) => {
-                            let _ = events.send(BackendEvent::Typing(typing));
-                        }
+                        // Local: others typing is noise; drop it before it reaches any view.
+                        RealtimeEvent::Typing(_) => {}
                         RealtimeEvent::Status(status) => {
                             if status.kind != StatusKind::Connected {
                                 crate::diagnostics::record(format!(
