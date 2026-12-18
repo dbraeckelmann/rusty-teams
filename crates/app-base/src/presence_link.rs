@@ -161,7 +161,13 @@ impl<T: CardTransport> Link<T> {
                     self.apply(signal).await;
                 }
                 Ok(()) = self.activity.changed() => {
-                    self.activity.borrow_and_update();
+                    let active = *self.activity.borrow_and_update();
+                    crate::diagnostics::record(format!(
+                        "presence: app activity now {} (endpoint registered {}, reporting {:?})",
+                        if active { "active" } else { "inactive" },
+                        self.registered,
+                        self.applied
+                    ));
                     self.reconcile(true).await;
                 }
                 _ = check.tick() => self.reconcile(false).await,

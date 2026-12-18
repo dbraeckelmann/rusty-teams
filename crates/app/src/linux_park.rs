@@ -131,27 +131,50 @@ pub fn spawn(
 ) {
     let transport = browser::session_transport(&browser, endpoint);
     app_base::runtime::handle().spawn(async move {
+        // local: log why the tab does not park, once per change of the reason.
+        let mut last_skip = "";
+        let mut skip = |reason: &'static str| {
+            if reason != last_skip {
+                last_skip = reason;
+                app_base::diagnostics::record(format!("park: not parking the Teams tab: {reason}"));
+            }
+        };
         while !clock.given_up() {
             tokio::time::sleep(PARK_POLL).await;
             if !session_may_park(browser.behind_mcas(), on_guest_tenant()) {
+                skip(if browser.behind_mcas() { "behind MCAS" } else { "on a guest tenant" });
                 continue;
             }
-            if !clock.due(Instant::now()) || browser.is_busy() || browser.is_visible_managed() {
+            if !clock.due(Instant::now()) {
+                skip("quiet period not over");
+                continue;
+            }
+            if browser.is_busy() {
+                skip("browser busy");
+                continue;
+            }
+            if browser.is_visible_managed() {
+                skip("managed window visible");
                 continue;
             }
             // False for a parked tab, a login page and a Teams that has not signed in yet.
-            if !browser.teams_has_msal_cache().await || !clock.due(Instant::now()) {
+            if !browser.teams_has_msal_cache().await {
+                skip("no MSAL cache in the tab (parked, login page or not signed in)");
                 continue;
             }
+            if !clock.due(Instant::now()) {
+                continue;
+            }
+            skip("parking now");
             let attempt = clock.mark_use();
             let landed = match park(&browser, &transport, &clock, attempt).await {
                 Attempt::Inconclusive => continue,
                 Attempt::Landed => {
-                    log::info!("Teams tab parked");
+                    app_base::diagnostics::record("park: Teams tab parked".to_owned());
                     true
                 }
                 Attempt::Failed => {
-                    log::debug!("the Teams tab did not reach the park page");
+                    app_base::diagnostics::record("park: the Teams tab did not reach the park page".to_owned());
                     false
                 }
             };

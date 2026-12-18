@@ -685,6 +685,9 @@ impl NativeTrouter {
                     .and_then(|id| id.parse::<u64>().ok())
                     == Some(connection.activity_ack_id)
                 {
+                    if connection.activity_resend_due.is_some() {
+                        log::info!("presence: user.activity acknowledged");
+                    }
                     connection.activity_resend_due = None;
                 }
             }
@@ -771,6 +774,10 @@ impl NativeTrouter {
         }
         let active = *self.activity.borrow();
         let label = if active { "active" } else { "inactive" };
+        // local: trace what Teams is told about activity.
+        if connection.sent_activity != Some(active) || resend {
+            log::info!("presence: user.activity {label} sent over live updates (resend {resend})");
+        }
         self.send_event(
             connection,
             "user.activity",
